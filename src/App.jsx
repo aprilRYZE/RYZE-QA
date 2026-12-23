@@ -15,12 +15,22 @@ function Login() {
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
 
+  const switchTo = (m) => { setMode(m); setErr(''); setInfo(''); };
+
   const submit = async (e) => {
     e.preventDefault();
     setErr(''); setInfo(''); setBusy(true);
-    if (mode === 'signin') {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (mode === 'signin' || mode === 'admin') {
+      const { data, error } = await supabase.auth.signInWithPassword({ email, password });
       if (error) setErr(error.message);
+      else if (mode === 'admin') {
+        // Admin sign-in only lets admins through; the role itself is enforced by the database.
+        const { data: p } = await supabase.from('profiles').select('role,active').eq('id', data.user.id).single();
+        if (!p || p.role !== 'admin' || !p.active) {
+          await supabase.auth.signOut();
+          setErr('This account is not an admin. Use the regular sign-in instead.');
+        }
+      }
     } else {
       if (!name.trim()) { setBusy(false); return setErr('Please enter your name.'); }
       if (password.length < 8) { setBusy(false); return setErr('Password must be at least 8 characters.'); }
@@ -30,7 +40,7 @@ function Login() {
       });
       if (error) setErr(error.message);
       else if (data.session) setInfo('Account created.');
-      else setInfo('Account created. Check your email and click the confirmation link, then sign in. An admin may also need to approve your access.');
+      else setInfo('Account created. You can sign in now; an admin may need to approve your access first.');
     }
     setBusy(false);
   };
@@ -39,16 +49,18 @@ function Login() {
     <div className="login">
       <form onSubmit={submit} className="card">
         <h1>RYZE QA</h1>
-        <p className="muted">{mode === 'signin' ? 'Sign in to continue.' : 'Create your account.'}</p>
+        <p className="muted">{mode === 'signin' ? 'Sign in to continue.' : mode === 'admin' ? 'Admin sign in.' : 'Create your account.'}</p>
         {mode === 'signup' && <input placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} />}
         <input placeholder="Work email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
         <input placeholder="Password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
         {err && <p className="err">{err}</p>}
         {info && <p className="okText">{info}</p>}
-        <button className="btn primary" disabled={busy}>{mode === 'signin' ? 'Sign in' : 'Create account'}</button>
-        <button type="button" className="link" onClick={() => { setMode(mode === 'signin' ? 'signup' : 'signin'); setErr(''); setInfo(''); }}>
-          {mode === 'signin' ? 'New here? Create an account' : 'Already have an account? Sign in'}
-        </button>
+        <button className="btn primary" disabled={busy}>{mode === 'signup' ? 'Create account' : mode === 'admin' ? 'Sign in as admin' : 'Sign in'}</button>
+        <div className="row between small">
+          {mode !== 'signin' && <button type="button" className="link" onClick={() => switchTo('signin')}>Sign in</button>}
+          {mode !== 'signup' && <button type="button" className="link" onClick={() => switchTo('signup')}>Create an account</button>}
+          {mode !== 'admin' && <button type="button" className="link" onClick={() => switchTo('admin')}>Admin sign in</button>}
+        </div>
       </form>
     </div>
   );
