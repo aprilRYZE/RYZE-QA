@@ -52,6 +52,7 @@ export default function Settings() {
       <option value="">— none —</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
     </select>
   );
+  const pending = people.filter((p) => !p.active);
   const noTeamAgents = agents.filter((a) => !a.team_id && a.active).length;
 
   return (
@@ -83,8 +84,29 @@ export default function Settings() {
               onBlur={(e) => e.target.value && saveSetting('audit_since', new Date(e.target.value).toISOString())} />
           </label>
         </div>
+        <label style={{ maxWidth: 420, marginTop: 12 }}>Auto-approve sign-ups from this email domain (leave empty to approve everyone by hand)
+          <input placeholder="e.g. ryzesuperfoods.com" defaultValue={String(settings.auto_approve_domain || '')} key={String(settings.auto_approve_domain)}
+            onBlur={(e) => saveSetting('auto_approve_domain', e.target.value.trim().toLowerCase().replace(/^@/, ''))} />
+        </label>
         <p className="muted small">Changing the “since” date only affects the next fresh sync; to re-import from it, set zendesk_cursor to null in the settings table.</p>
       </div>
+
+      {pending.length > 0 && (
+        <div className="card warn">
+          <h3>{pending.length} account{pending.length > 1 ? 's' : ''} waiting for approval</h3>
+          {pending.map((p) => (
+            <div key={p.id} className="row between" style={{ padding: '4px 0' }}>
+              <span>{p.full_name} <span className="muted small">{p.email}</span></span>
+              <span className="row gap">
+                <select value={p.team_id || ''} onChange={(e) => updProfile(p.id, { team_id: e.target.value || null })}>
+                  <option value="">Team…</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+                <button className="btn primary" onClick={() => updProfile(p.id, { active: true })}>Approve as QA</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
 
       <RosterImport teams={teams} agents={agents} people={people} onDone={load} />
 
@@ -96,7 +118,7 @@ export default function Settings() {
       </div>
 
       <div className="card flush">
-        <h3 className="pad">QAs & admins <span className="muted small">create logins in Supabase → Authentication → Users; they appear here</span></h3>
+        <h3 className="pad">QAs & admins <span className="muted small">people create their own account on the sign-in page; approve them above</span></h3>
         <table className="tbl"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Team</th><th>Active</th></tr></thead><tbody>
           {people.map((p) => (
             <tr key={p.id}><td>{p.full_name}</td><td>{p.email}</td>

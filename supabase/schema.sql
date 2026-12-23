@@ -140,6 +140,7 @@ insert into settings (key, value) values
   ('batch_size', '25'),               -- tickets audited per pipeline run
   ('pass_score', '85'),
   ('zendesk_cursor', 'null'),
+  ('auto_approve_domain', '""'),    -- e.g. "ryzesuperfoods.com": people with that email domain are approved automatically
   ('audit_since', to_jsonb((now() - interval '7 days')::text))
 on conflict (key) do nothing;
 
@@ -154,15 +155,22 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from profiles where id = auth.uid() and active);
 $$;
 
--- First user to sign in becomes admin; everyone else is a QA.
+-- First user to sign in becomes admin. Everyone else who signs up starts INACTIVE (pending approval),
+-- unless their email domain matches the optional "auto_approve_domain" setting.
 create or replace function handle_new_user() returns trigger
 language plpgsql security definer set search_path = public as $$
+declare
+  is_first boolean;
+  dom text;
 begin
-  insert into profiles (id, email, full_name, role)
+  select count(*) = 0 into is_first from profiles;
+  select lower(trim(value #>> '{}')) into dom from settings where key = 'auto_approve_domain';
+  insert into profiles (id, email, full_name, role, active)
   values (
     new.id, new.email,
     coalesce(new.raw_user_meta_data->>'full_name', split_part(new.email,'@',1)),
-    case when (select count(*) from profiles) = 0 then 'admin' else 'qa' end
+    case when is_first then 'admin' else 'qa' end,
+    is_first or (coalesce(dom,'') <> '' and lower(split_part(new.email,'@',2)) = dom)
   );
   return new;
 end $$;
@@ -184,6 +192,8 @@ create policy teams_read on teams for select using (is_member());
 create policy teams_admin on teams for all using (is_admin()) with check (is_admin());
 
 create policy profiles_read on profiles for select using (is_member());
+-- A person awaiting approval must still be able to read their own profile (to see the pending screen).
+create policy profiles_self_read on profiles for select using (id = auth.uid());
 create policy profiles_admin on profiles for all using (is_admin()) with check (is_admin());
 
 create policy agents_read on agents for select using (is_member());
