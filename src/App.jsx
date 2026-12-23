@@ -71,6 +71,8 @@ export default function App() {
   const [profile, setProfile] = useState(null);
   const [tab, setTab] = useState('queue');
   const [openId, setOpenId] = useState(null);
+  const [profileErr, setProfileErr] = useState(null);
+  const [profileTried, setProfileTried] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => setSession(data.session));
@@ -79,13 +81,31 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    if (!session) return setProfile(null);
-    supabase.from('profiles').select('*').eq('id', session.user.id).single().then(({ data }) => setProfile(data));
+    if (!session) { setProfile(null); setProfileErr(null); setProfileTried(false); return; }
+    setProfileTried(false);
+    supabase.from('profiles').select('*').eq('id', session.user.id).single().then(({ data, error }) => {
+      setProfile(data);
+      setProfileErr(error ? error.message : null);
+      setProfileTried(true);
+    });
   }, [session]);
 
   if (session === undefined) return <p className="pad">Loading…</p>;
   if (!session) return <Login />;
-  if (!profile) return <p className="pad">Loading profile…</p>;
+  if (!profile && !profileTried) return <p className="pad">Loading profile…</p>;
+  if (!profile) {
+    return (
+      <div className="login">
+        <div className="card" style={{ maxWidth: 560 }}>
+          <h1>Account not set up</h1>
+          <p>You are signed in as <b>{session.user.email}</b>, but there is no profile record for this account yet.</p>
+          <p className="muted small">Database message: {profileErr || 'no row found'}</p>
+          <p>Ask an admin to check the account in Supabase. If you are the first admin, run the profile SQL from the setup instructions, or run <code>supabase/schema.sql</code> first if the database is new.</p>
+          <button className="btn" onClick={() => supabase.auth.signOut()}>Sign out</button>
+        </div>
+      </div>
+    );
+  }
   if (!profile.active) {
     return (
       <div className="login">
