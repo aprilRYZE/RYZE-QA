@@ -1,12 +1,12 @@
 const base = () => `https://${process.env.ZENDESK_SUBDOMAIN}.zendesk.com`;
-const auth = () =>
-  'Basic ' +
-  Buffer.from(`${process.env.ZENDESK_EMAIL}/token:${process.env.ZENDESK_API_TOKEN}`).toString('base64');
+import { authHeader } from './zendesk-auth.mjs';
 
 export async function zd(path) {
   const url = path.startsWith('http') ? path : base() + path;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    const res = await fetch(url, { headers: { authorization: auth(), accept: 'application/json' } });
+  let forced = false;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const res = await fetch(url, { headers: { authorization: await authHeader({ force: forced }), accept: 'application/json' } });
+    if (res.status === 401 && !forced) { forced = true; continue; } // token may have expired early: refresh once
     if (res.status === 429) {
       const wait = Number(res.headers.get('retry-after') || 5) * 1000;
       await new Promise((r) => setTimeout(r, wait));

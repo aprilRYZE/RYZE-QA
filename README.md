@@ -8,7 +8,8 @@ Pre-audits solved Zendesk tickets with Claude against your Help Center, flags th
 1. **Supabase**: create a project, run `supabase/schema.sql` in the SQL editor. In Authentication → Users, add your users (email + password). **The first user created becomes admin**; the rest are QAs.
 2. **GitHub → Netlify**: push this folder to a repo, import it in Netlify (build settings come from `netlify.toml`).
 3. **Netlify environment variables**: copy everything from `.env.example`. `SITE_URL` is your Netlify URL; `CRON_SECRET` is any long random string.
-   - Zendesk API token: Admin Center → Apps and integrations → APIs → Zendesk API → enable token access.
+   - Zendesk, OAuth (preferred): set `ZENDESK_CLIENT_ID` and `ZENDESK_CLIENT_SECRET` in Netlify. The service account's **refresh token** is pasted in the app under Settings → Zendesk connection (never in an env var, because Zendesk rotates it on every refresh and the app stores each new one in Supabase). Run `supabase/migrations/005_zendesk_oauth.sql` once. Use **Test connection** to confirm the account can read tickets, run the incremental export and read Help Center articles.
+   - Zendesk, fallback: an API token with `ZENDESK_EMAIL` + `ZENDESK_API_TOKEN` still works if OAuth is not set up.
 4. Deploy, sign in as the admin → **Settings**:
    - Add teams, put each QA and each agent on a team (agents appear after the first sync).
    - Click **Sync Help Center**, then **Sync + audit now**.

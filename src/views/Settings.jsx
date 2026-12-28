@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { supabase, callFn } from '../supabase.js';
 import RosterImport from '../RosterImport.jsx';
+import ZendeskConnection from '../ZendeskConnection.jsx';
 
 export default function Settings() {
   const [teams, setTeams] = useState([]);
@@ -59,6 +60,8 @@ export default function Settings() {
     <section>
       <h2>Settings</h2>
       {msg && <div className="card warn">{msg}</div>}
+
+      <ZendeskConnection />
 
       <div className="card">
         <h3>Pipeline</h3>

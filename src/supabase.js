@@ -6,12 +6,16 @@ export const supabase = createClient(
 );
 
 /** Call a Netlify function as the signed-in user (functions verify the admin JWT). */
-export async function callFn(name) {
+export async function callFn(name, body) {
   const { data } = await supabase.auth.getSession();
   const res = await fetch(`/.netlify/functions/${name}`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${data.session?.access_token}` },
+    headers: { authorization: `Bearer ${data.session?.access_token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
   });
-  if (!res.ok && res.status !== 202) throw new Error(`${name}: ${res.status}`);
+  if (!res.ok && res.status !== 202) {
+    const err = await res.json().catch(() => ({}));
+    throw new Error(err.error || `${name}: ${res.status}`);
+  }
   return res.status === 202 ? { started: true } : res.json();
 }
