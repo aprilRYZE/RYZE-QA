@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, LineChart, Line, Cell } from 'recharts';
 import { supabase } from '../supabase.js';
 import { CATEGORIES } from '../../shared/rubric.js';
-import { AuditTable, AUDIT_SELECT, finalResults, finalScore, ResultDot } from '../ui.jsx';
+import { AuditTable, AUDIT_SELECT, finalResults, finalScore, PageHeader, Empty, Loading } from '../ui.jsx';
 
 const weekStart = (d) => {
   const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - x.getDay());
@@ -105,36 +105,37 @@ export default function Reports({ onOpen }) {
 
   return (
     <section>
-      <div className="row between wrap">
-        <h2>Reports</h2>
-        <div className="row gap">
-          <select value={team} onChange={(e) => setTeam(e.target.value)}>
+      <PageHeader
+        title="Reports"
+        sub="See where quality is slipping and why. Click any bar, theme or agent to open the tickets behind it."
+        actions={<>
+          <select value={team} onChange={(e) => setTeam(e.target.value)} aria-label="Team">
             <option value="all">All teams</option>{teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
           </select>
-          <div className="seg">{[7, 30, 90].map((d) => <button key={d} className={days === d ? 'on' : ''} onClick={() => setDays(d)}>{d}d</button>)}</div>
-        </div>
-      </div>
-      {loading ? <p className="pad">Loading…</p> : !m.n ? <p className="muted pad">No audited tickets in this period yet.</p> : (
+          <div className="seg">{[7, 30, 90].map((d) => <button key={d} className={days === d ? 'on' : ''} onClick={() => setDays(d)}>Last {d} days</button>)}</div>
+        </>}
+      />
+      {loading ? <Loading /> : !m.n ? <div className="card"><Empty title="No audited tickets in this period">Try a longer date range, or run the pipeline from Settings.</Empty></div> : (
         <>
           <div className="kpis">
             <div className="kpi"><span>Audited</span><b>{m.n}</b></div>
             <div className="kpi"><span>Avg score</span><b>{m.avg ?? '–'}</b></div>
             <div className="kpi click" onClick={() => go('Critical fails', (a) => a.critical_fail)}><span>Critical fail rate</span><b>{m.critRate}%</b></div>
             <div className="kpi click" onClick={() => go('Flagged for manual review', (a) => a.needs_manual)}><span>Flagged for QA</span><b>{m.manualRate}%</b></div>
-            <div className="kpi"><span>AI ↔ QA agreement</span><b>{m.agreement == null ? '–' : `${m.agreement}%`}</b><small>{m.reviewed} reviewed</small></div>
+            <div className="kpi"><span>AI and QA agree</span><b>{m.agreement == null ? '–' : `${m.agreement}%`}</b><small>{m.reviewed} reviewed</small></div>
           </div>
 
           <div className="grid2">
             <div className="card">
-              <h3>Where we’re failing <span className="muted small">fail rate by category · click a bar</span></h3>
+              <h3>Where we’re failing <span className="muted small">share of tickets that failed each category</span></h3>
               <ResponsiveContainer width="100%" height={280}>
-                <BarChart data={m.cat} layout="vertical" margin={{ left: 40 }}>
-                  <CartesianGrid horizontal={false} strokeOpacity={0.15} />
+                <BarChart data={m.cat} layout="vertical" margin={{ left: 0, right: 16 }}>
+                  <CartesianGrid horizontal={false} stroke="#eeccba" strokeOpacity={0.5} />
                   <XAxis type="number" unit="%" domain={[0, 100]} />
-                  <YAxis type="category" dataKey="name" width={150} tick={{ fontSize: 12 }} />
+                  <YAxis type="category" dataKey="name" width={175} tick={{ fontSize: 13 }} />
                   <Tooltip formatter={(v, _n, p) => [`${v}% (${p.payload.fails} tickets)`, 'Fail rate']} />
                   <Bar dataKey="rate" cursor="pointer" onClick={(d) => go(`Failed: ${d.name}`, (a) => finalResults(a)[d.key]?.result === 'fail')}>
-                    {m.cat.map((c) => <Cell key={c.key} fill={c.rate > 25 ? '#d64545' : c.rate > 10 ? '#e0a030' : '#4a9a6a'} />)}
+                    {m.cat.map((c) => <Cell key={c.key} fill={c.rate > 25 ? '#c0362c' : c.rate > 10 ? '#d9930d' : '#16803c'} />)}
                   </Bar>
                 </BarChart>
               </ResponsiveContainer>
@@ -143,9 +144,9 @@ export default function Reports({ onOpen }) {
               <h3>Weekly average score</h3>
               <ResponsiveContainer width="100%" height={280}>
                 <LineChart data={m.trend}>
-                  <CartesianGrid strokeOpacity={0.15} /><XAxis dataKey="week" /><YAxis domain={[0, 100]} />
+                  <CartesianGrid stroke="#eeccba" strokeOpacity={0.5} /><XAxis dataKey="week" /><YAxis domain={[0, 100]} />
                   <Tooltip formatter={(v, _n, p) => [`${v} (${p.payload.n} tickets)`, 'Avg score']} />
-                  <Line type="monotone" dataKey="score" stroke="#3b6fd6" strokeWidth={2} dot />
+                  <Line type="monotone" dataKey="score" stroke="#ca5839" strokeWidth={2} dot />
                 </LineChart>
               </ResponsiveContainer>
             </div>

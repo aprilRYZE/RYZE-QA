@@ -5,6 +5,7 @@ import Audits from './views/Audits.jsx';
 import Reports from './views/Reports.jsx';
 import Settings from './views/Settings.jsx';
 import Review from './views/Review.jsx';
+import { Avatar, Icons } from './ui.jsx';
 
 function Login() {
   const [mode, setMode] = useState('signin');
@@ -48,7 +49,7 @@ function Login() {
   return (
     <div className="login">
       <form onSubmit={submit} className="card">
-        <h1>RYZE QA</h1>
+        <div className="brand">RYZE<span> QA</span></div>
         <p className="muted">{mode === 'signin' ? 'Sign in to continue.' : mode === 'admin' ? 'Admin sign in.' : 'Create your account.'}</p>
         {mode === 'signup' && <input placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} />}
         <input placeholder="Work email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -72,6 +73,7 @@ export default function App() {
   const [tab, setTab] = useState('queue');
   const [openId, setOpenId] = useState(null);
   const [profileErr, setProfileErr] = useState(null);
+  const [pendingCount, setPendingCount] = useState(0);
   const [profileTried, setProfileTried] = useState(false);
 
   useEffect(() => {
@@ -89,6 +91,13 @@ export default function App() {
       setProfileTried(true);
     });
   }, [session]);
+
+  useEffect(() => {
+    if (!profile?.active) return;
+    supabase.from('audits').select('id', { count: 'exact', head: true })
+      .eq('assigned_qa', profile.id).eq('review_status', 'pending')
+      .then(({ count }) => setPendingCount(count || 0));
+  }, [profile, tab, openId]);
 
   if (session === undefined) return <p className="pad">Loading…</p>;
   if (!session) return <Login />;
@@ -120,28 +129,33 @@ export default function App() {
 
   const isAdmin = profile.role === 'admin';
   const tabs = [
-    ['queue', 'My Reviews'],
-    ['audits', 'All Audits'],
-    ['reports', 'Reports'],
-    ...(isAdmin ? [['settings', 'Settings']] : []),
+    ['queue', 'My Reviews', Icons.inbox],
+    ['audits', 'All Audits', Icons.list],
+    ['reports', 'Reports', Icons.chart],
+    ...(isAdmin ? [['settings', 'Settings', Icons.gear]] : []),
   ];
 
   return (
-    <>
-      <header className="top">
-        <b className="brand">RYZE QA</b>
-        <nav>
-          {tabs.map(([k, label]) => (
-            <button key={k} className={tab === k ? 'on' : ''} onClick={() => { setTab(k); setOpenId(null); }}>{label}</button>
+    <div className="app">
+      <aside className="sidebar">
+        <div className="logo"><b>RYZE</b><span>QA</span></div>
+        <nav className="nav">
+          {tabs.map(([k, label, Icon]) => (
+            <button key={k} className={tab === k && !openId ? 'on' : ''} onClick={() => { setTab(k); setOpenId(null); }}>
+              <Icon /> {label}
+              {k === 'queue' && pendingCount > 0 && <span className="count">{pendingCount}</span>}
+            </button>
           ))}
         </nav>
-        <span className="who">{profile.full_name} · {profile.role}
-          <button className="link" onClick={() => supabase.auth.signOut()}>Sign out</button>
-        </span>
-      </header>
-      <main>
+        <div className="user">
+          <Avatar name={profile.full_name} />
+          <div className="who"><b>{profile.full_name}</b><span>{profile.role}</span></div>
+          <button onClick={() => supabase.auth.signOut()}>Sign out</button>
+        </div>
+      </aside>
+      <main className="content">
         {openId ? (
-          <Review id={openId} profile={profile} onBack={() => setOpenId(null)} />
+          <Review id={openId} profile={profile} onBack={() => setOpenId(null)} onOpen={setOpenId} />
         ) : tab === 'queue' ? (
           <Queue profile={profile} onOpen={setOpenId} />
         ) : tab === 'audits' ? (
@@ -152,6 +166,6 @@ export default function App() {
           <Settings />
         )}
       </main>
-    </>
+    </div>
   );
 }

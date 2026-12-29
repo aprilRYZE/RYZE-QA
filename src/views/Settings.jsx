@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { supabase, callFn } from '../supabase.js';
 import RosterImport from '../RosterImport.jsx';
 import ZendeskConnection from '../ZendeskConnection.jsx';
+import { PageHeader } from '../ui.jsx';
 
 export default function Settings() {
   const [teams, setTeams] = useState([]);
@@ -12,6 +13,7 @@ export default function Settings() {
   const [moves, setMoves] = useState([]);
   const [newTeam, setNewTeam] = useState('');
   const [msg, setMsg] = useState('');
+  const [tab, setTab] = useState('pipeline');
 
   const load = async () => {
     const [t, p, a, s, kb] = await Promise.all([
@@ -55,17 +57,41 @@ export default function Settings() {
   );
   const pending = people.filter((p) => !p.active);
   const noTeamAgents = agents.filter((a) => !a.team_id && a.active).length;
+  const attention = [
+    pending.length && ['people', `${pending.length} account${pending.length > 1 ? 's' : ''} waiting for approval`],
+    noTeamAgents && ['people', `${noTeamAgents} agent${noTeamAgents > 1 ? 's' : ''} without a team (their tickets can’t be assigned)`],
+    counts.error && ['pipeline', `${counts.error} ticket${counts.error > 1 ? 's' : ''} where the AI audit failed`],
+    counts.unassigned && ['pipeline', `${counts.unassigned} review${counts.unassigned > 1 ? 's' : ''} not yet assigned to a QA`],
+  ].filter(Boolean);
 
   return (
     <section>
-      <h2>Settings</h2>
-      {msg && <div className="card warn">{msg}</div>}
+      <PageHeader title="Settings" sub="Connect Zendesk, manage people and teams, and tune how tickets are picked for review." />
+      {msg && <div className="toast" role="status">{msg}</div>}
+      {attention.length > 0 && (
+        <div className="card warn">
+          <b>Needs attention</b>
+          <ul>{attention.map(([t, text], i) => <li key={i}>{text} <button className="link" onClick={() => setTab(t)}>Go there</button></li>)}</ul>
+        </div>
+      )}
+      <div className="tabs">
+        {[['pipeline', 'Connection & pipeline'], ['people', `People & teams${pending.length ? ` (${pending.length})` : ''}`], ['rules', 'Rules']].map(([k, l]) => (
+          <button key={k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
+        ))}
+      </div>
 
+      {tab === 'pipeline' && (<>
       <ZendeskConnection />
 
       <div className="card">
         <h3>Pipeline</h3>
-        <p className="muted small">Runs automatically every 15 minutes. Awaiting AI: {counts.pending_ai ?? '…'} · AI errors: {counts.error ?? '…'} · Unassigned reviews: {counts.unassigned ?? '…'} · Help Center articles: {counts.kb ?? '…'}</p>
+        <p className="muted small">New tickets are imported and audited automatically every 15 minutes. Use these buttons to run it right now.</p>
+        <div className="kpis" style={{ margin: '12px 0' }}>
+          <div className="kpi"><span>Waiting for AI</span><b>{counts.pending_ai ?? '…'}</b></div>
+          <div className={`kpi ${counts.error ? 'alert' : ''}`}><span>AI errors</span><b>{counts.error ?? '…'}</b></div>
+          <div className="kpi"><span>Unassigned reviews</span><b>{counts.unassigned ?? '…'}</b></div>
+          <div className="kpi"><span>Help Center articles</span><b>{counts.kb ?? '…'}</b></div>
+        </div>
         <div className="row gap wrap">
           <button className="btn primary" onClick={run('pipeline-background', 'Pipeline')}>Sync + audit now</button>
           <button className="btn" onClick={run('sync-kb-background', 'Help Center sync')}>Sync Help Center</button>
@@ -74,6 +100,9 @@ export default function Settings() {
         </div>
       </div>
 
+      </>)}
+
+      {tab === 'rules' && (<>
       <div className="card">
         <h3>Rules</h3>
         <div className="grid4">
@@ -94,6 +123,9 @@ export default function Settings() {
         <p className="muted small">Changing the “since” date only affects the next fresh sync; to re-import from it, set zendesk_cursor to null in the settings table.</p>
       </div>
 
+      </>)}
+
+      {tab === 'people' && (<>
       {pending.length > 0 && (
         <div className="card warn">
           <h3>{pending.length} account{pending.length > 1 ? 's' : ''} waiting for approval</h3>
@@ -151,6 +183,7 @@ export default function Settings() {
           </tbody></table>
         </div>
       )}
+      </>)}
     </section>
   );
 }
