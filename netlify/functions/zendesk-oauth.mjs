@@ -29,6 +29,12 @@ export default async (req) => {
     return json({ ok: true });
   }
 
+  if (body.action === 'clear') {
+    const { error } = await sb.from('zendesk_oauth').delete().eq('id', 1);
+    if (error) return json({ error: error.message }, 500);
+    return json({ ok: true });
+  }
+
   if (body.action === 'status') {
     const { data: r } = await sb.from('zendesk_oauth').select('access_token,refresh_token,expires_at,updated_at').eq('id', 1).maybeSingle();
     const mode = r?.refresh_token || r?.access_token ? 'oauth' : process.env.ZENDESK_API_TOKEN ? 'api_token' : 'none';

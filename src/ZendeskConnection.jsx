@@ -20,6 +20,13 @@ export default function ZendeskConnection() {
     } catch (e) { setMsg(e.message); }
     setBusy(false);
   };
+  const clear = async () => {
+    if (!window.confirm('Remove the saved OAuth token? The app will fall back to the email + API token in Netlify, if set.')) return;
+    setBusy(true); setMsg(''); setChecks(null);
+    try { await callFn('zendesk-oauth', { action: 'clear' }); setMsg('Saved token removed.'); load(); }
+    catch (e) { setMsg(e.message); }
+    setBusy(false);
+  };
   const test = async () => {
     setBusy(true); setChecks(null); setMsg('');
     try { setChecks((await callFn('zendesk-oauth', { action: 'test' })).checks); load(); }
@@ -59,6 +66,7 @@ export default function ZendeskConnection() {
       <div className="row gap" style={{ marginTop: 10 }}>
         <button className="btn primary" disabled={busy || (!refresh && !access)} onClick={save}>Save token</button>
         <button className="btn" disabled={busy} onClick={test}>Test connection</button>
+        {status?.mode === 'oauth' && <button className="btn subtle" disabled={busy} onClick={clear}>Remove saved token</button>}
       </div>
       <p className="muted small">Tokens are stored on the server only and are never shown again. Pasting a new refresh token replaces the old one.</p>
       {msg && <p className="small">{msg}</p>}
