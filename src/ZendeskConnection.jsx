@@ -33,9 +33,21 @@ export default function ZendeskConnection() {
       <h3>Zendesk connection</h3>
       <p className="muted small">
         Site: <b>{status?.subdomain || '—'}.zendesk.com</b> · Method: <b>{label}</b>
+        {status?.mode === 'api_token' && status.env?.email_value && <> · signed in as <b>{status.env.email_value}</b></>}
         {status?.expires_at && <> · Access token expires {new Date(status.expires_at).toLocaleString()} (refreshed automatically)</>}
-        {status && !status.client_configured && <> · <span className="warnText">ZENDESK_CLIENT_ID / ZENDESK_CLIENT_SECRET are not set in Netlify</span></>}
+        {status?.mode === 'oauth' && !status.client_configured && <> · <span className="warnText">ZENDESK_CLIENT_ID / ZENDESK_CLIENT_SECRET are not set in Netlify</span></>}
       </p>
+      {status?.mode === 'none' && (
+        <div className="card warn">
+          <b>The app can’t see your Zendesk login yet.</b> In Netlify → Site configuration → Environment variables, make sure these exist:
+          <ul>
+            <li>{status.env?.subdomain ? '✓' : '✗'} ZENDESK_SUBDOMAIN</li>
+            <li>{status.env?.email ? '✓' : '✗'} ZENDESK_EMAIL</li>
+            <li>{status.env?.token ? '✓' : '✗'} ZENDESK_API_TOKEN</li>
+          </ul>
+          Names must match exactly, and the variable’s scope must include <b>Functions</b>. After adding them, click Deploys → Trigger deploy → Deploy site, then reload this page.
+        </div>
+      )}
       <div className="grid4">
         <label>OAuth refresh token
           <input type="password" autoComplete="off" value={refresh} onChange={(e) => setRefresh(e.target.value)} placeholder="paste to replace the saved one" />

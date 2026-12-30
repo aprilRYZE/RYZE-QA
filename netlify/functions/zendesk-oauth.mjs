@@ -34,6 +34,7 @@ export default async (req) => {
     const mode = r?.refresh_token || r?.access_token ? 'oauth' : process.env.ZENDESK_API_TOKEN ? 'api_token' : 'none';
     return json({
       mode, has_refresh_token: !!r?.refresh_token, expires_at: r?.expires_at || null, updated_at: r?.updated_at || null,
+      env: { subdomain: !!process.env.ZENDESK_SUBDOMAIN, email: !!process.env.ZENDESK_EMAIL, token: !!process.env.ZENDESK_API_TOKEN, email_value: process.env.ZENDESK_EMAIL || null },
       client_configured: !!(process.env.ZENDESK_CLIENT_ID && process.env.ZENDESK_CLIENT_SECRET), subdomain: process.env.ZENDESK_SUBDOMAIN || null,
     });
   }
