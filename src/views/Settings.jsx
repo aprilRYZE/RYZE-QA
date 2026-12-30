@@ -147,18 +147,19 @@ export default function Settings() {
 
       <div className="card">
         <h3>Teams</h3>
-        <div className="row gap">{teams.map((t) => <span key={t.id} className="pill">{t.name}</span>)}
+        <div className="row gap">{teams.map((t) => <span key={t.id} className="pill">{t.name}{t.qa_group ? ` · QA: ${t.qa_group}` : ''}</span>)}
           <input placeholder="New team name" value={newTeam} onChange={(e) => setNewTeam(e.target.value)} />
           <button className="btn" onClick={addTeam}>Add</button></div>
       </div>
 
       <div className="card flush">
         <h3 className="pad">QAs & admins <span className="muted small">people create their own account on the sign-in page; approve them above</span></h3>
-        <table className="tbl"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Team</th><th>Active</th></tr></thead><tbody>
+        <table className="tbl"><thead><tr><th>Name</th><th>Email</th><th>Role</th><th>Team</th><th>QA group</th><th>Active</th></tr></thead><tbody>
           {people.map((p) => (
             <tr key={p.id}><td>{p.full_name}</td><td>{p.email}</td>
               <td><select value={p.role} onChange={(e) => updProfile(p.id, { role: e.target.value })}><option value="qa">QA</option><option value="admin">Admin</option></select></td>
               <td><TeamSelect value={p.team_id} onChange={(v) => updProfile(p.id, { team_id: v })} /></td>
+              <td><input defaultValue={p.qa_group || ''} placeholder="e.g. Michelle Tagao" onBlur={(e) => e.target.value !== (p.qa_group || '') && updProfile(p.id, { qa_group: e.target.value.trim() || null })} /></td>
               <td><input type="checkbox" checked={p.active} onChange={(e) => updProfile(p.id, { active: e.target.checked })} /></td></tr>))}
         </tbody></table>
       </div>

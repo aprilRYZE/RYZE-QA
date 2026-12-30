@@ -58,3 +58,9 @@ test('normalise survives malformed model output', () => {
   assert.deepEqual(n.flags, ['rude_agent']); assert.deepEqual(n.kb_articles_used, [1]);
   assert.equal(Object.keys(n.results).length, 7);
 });
+
+test('pickQa: QA group covers every team in that group', () => {
+  const qas = [{ id: 'g1', email: 'g@x.com', team_id: null, qa_group: 'M' }, { id: 'o1', email: 'o@x.com', team_id: null, qa_group: 'E' }];
+  assert.equal(pickQa({ qas, loads: new Map(), cap: 5, teamId: 't9', teamGroup: 'M' }).id, 'g1');
+  assert.equal(pickQa({ qas, loads: new Map(), cap: 5, teamId: 't9', teamGroup: null }), null);
+});

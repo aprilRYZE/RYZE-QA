@@ -14,6 +14,8 @@ const csatOf = (t) => {
 /* ------------------------------------------------------------------ */
 /* 1. Pull newly solved tickets from Zendesk (metadata only)           */
 /* ------------------------------------------------------------------ */
+const normName = (s) => String(s || '').replace(/\[.*?\]|\(.*?\)/g, '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(Boolean).sort().join(' ');
+
 export async function syncTickets(sb, { maxPages = 5 } = {}) {
   const settings = await getSettings(sb);
   const exclude = (process.env.ZENDESK_EXCLUDE_TAGS || '').split(',').map((s) => s.trim()).filter(Boolean);
@@ -44,6 +46,15 @@ export async function syncTickets(sb, { maxPages = 5 } = {}) {
         if (pre?.length) {
           await sb.from('agents').update({ zendesk_user_id: zid, name }).eq('id', pre[0].id);
           linked = pre[0].id;
+        }
+      }
+      // Org-chart imports have no emails: fall back to a unique, normalised name match.
+      if (!linked && name) {
+        const { data: cand } = await sb.from('agents').select('id,name').is('zendesk_user_id', null);
+        const hits = (cand || []).filter((c) => normName(c.name) === normName(name));
+        if (hits.length === 1) {
+          await sb.from('agents').update({ zendesk_user_id: zid, email: email || undefined }).eq('id', hits[0].id);
+          linked = hits[0].id;
         }
       }
       if (!linked) {
@@ -183,11 +194,13 @@ export async function assignPending(sb) {
   const settings = await getSettings(sb);
   const cap = Number(settings.daily_cap_per_qa || 25);
 
-  const { data: qas } = await sb.from('profiles').select('id,email,team_id').eq('role', 'qa').eq('active', true);
+  const { data: qas } = await sb.from('profiles').select('id,email,team_id,qa_group').eq('role', 'qa').eq('active', true);
   const { data: open } = await sb.from('audits').select('assigned_qa').eq('review_status', 'pending');
   const loads = new Map();
   for (const o of open || []) if (o.assigned_qa) loads.set(o.assigned_qa, (loads.get(o.assigned_qa) || 0) + 1);
 
+  const { data: teamRows } = await sb.from('teams').select('id,qa_group');
+  const groupOf = Object.fromEntries((teamRows || []).map((t) => [t.id, t.qa_group || null]));
   const { data: agents } = await sb.from('agents').select('id,team_id,email');
   const agentById = Object.fromEntries(agents.map((a) => [a.id, a]));
 
@@ -202,7 +215,7 @@ export async function assignPending(sb) {
   for (const a of todo || []) {
     const agent = agentById[a.agent_id];
     if (!agent?.team_id) { noTeam++; continue; }
-    const qa = pickQa({ qas, loads, cap, teamId: agent.team_id, agentEmail: agent.email });
+    const qa = pickQa({ qas, loads, cap, teamId: agent.team_id, teamGroup: groupOf[agent.team_id], agentEmail: agent.email });
     if (!qa) { noCapacity++; continue; }
     const { error } = await sb.from('audits').update({
       assigned_qa: qa.id, assigned_at: new Date().toISOString(), review_status: 'pending', team_id: agent.team_id,

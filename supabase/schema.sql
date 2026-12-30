@@ -296,3 +296,7 @@ create table if not exists zendesk_oauth (
 alter table zendesk_oauth enable row level security;   -- no policies = no access via the public API
 revoke all on zendesk_oauth from anon, authenticated;
 grant all on zendesk_oauth to service_role;
+
+-- ---------- QA groups (see migrations/006_qa_groups.sql) ----------
+alter table teams    add column if not exists qa_group text;
+alter table profiles add column if not exists qa_group text;
