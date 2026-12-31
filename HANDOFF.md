@@ -3,10 +3,13 @@
 ## Goal
 Automatically quality-audit solved Zendesk tickets. Each ticket is checked against Zendesk Help Center articles, scored by an AI model on 7 categories, and sent to a human QA for review. Tickets with problems are prioritised; clean tickets are sampled at random. A Reporting tab shows what to improve.
 
+## Short version
+If there is no approved AI option, the AI pre-audit can be left out. The app has a **manual mode** (Settings -> Rules -> "AI pre-audit with Claude", or automatic when `ANTHROPIC_API_KEY` is not set). In manual mode the main job is only **distributing solved tickets to the right QAs**: tickets are pulled from Zendesk, assigned at random to a QA on the agent's team or QA group, and the QA scores each one by hand. **This still needs read access to Zendesk** (OAuth refresh token, see below), because the tickets come from Zendesk.
+
 ## Data flow
 1. **Sync tickets** (every 15 min, Netlify scheduled function): Zendesk incremental ticket export (cursor based, read-only) returns solved tickets. Comments are fetched per ticket when audited.
 2. **Sync Help Center** (daily/manual): public Help Center articles API into Supabase (`kb_articles`, full-text index).
-3. **Audit**: for each ticket, retrieve the best-matching articles (Postgres full-text), then call the Anthropic API with a fixed JSON schema. Result: Pass/Fail per category plus a weighted total (Relevance 25, Procedure 25, Business Impact 20, Personalization 10, Grammar 5, Clarity 10, Tone 5).
+3. **Audit** (skipped in manual mode): for each ticket, retrieve the best-matching articles (Postgres full-text), then call the Anthropic API with a fixed JSON schema. Result: Pass/Fail per category plus a weighted total (Relevance 25, Procedure 25, Business Impact 20, Personalization 10, Grammar 5, Clarity 10, Tone 5).
 4. **Priority and sampling**: tickets with a critical failure or risk flags get a priority score and go to manual review; others are sampled (default 10%).
 5. **Assignment**: a random QA from the agent's team (or the QA group covering that team), per-QA open cap, never the agent's own ticket.
 6. **Review and reporting**: QAs confirm or override the AI result in the web app; the Reports tab shows trends and deep-dives.
@@ -38,6 +41,9 @@ Automatically quality-audit solved Zendesk tickets. Each ticket is checked again
 - `netlify/functions/zendesk-oauth.mjs`: admin-only save/test/clear of the connection.
 - `supabase/schema.sql`: tables, triggers and RLS.
 - `test/`: unit tests (`npm test`).
+
+## One-time "Connect to Zendesk" button
+Settings -> Zendesk connection has a Connect button (authorization code flow). It needs this redirect URL allowed on the OAuth client: `https://ryze-qa-app.netlify.app/.netlify/functions/zendesk-oauth-callback` (scope `read`). Alternatively, provide a refresh token and paste it in the same screen.
 
 ## Options if the Anthropic Console is not available
 The audit step is one function (`runAudit` in `audit.mjs`). It can use any approved LLM provider that supports structured JSON output, by replacing that call. The prompt and schema stay the same.
