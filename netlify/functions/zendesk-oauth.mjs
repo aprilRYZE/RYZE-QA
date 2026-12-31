@@ -29,6 +29,23 @@ export default async (req) => {
     return json({ ok: true });
   }
 
+  if (body.action === 'authorize_url') {
+    if (!process.env.ZENDESK_CLIENT_ID || !process.env.ZENDESK_CLIENT_SECRET || !process.env.ZENDESK_SUBDOMAIN) {
+      return json({ error: 'Set ZENDESK_SUBDOMAIN, ZENDESK_CLIENT_ID and ZENDESK_CLIENT_SECRET in Netlify and redeploy first.' }, 400);
+    }
+    const origin = process.env.URL || String(body.origin || '').replace(/\/$/, '');
+    const state = crypto.randomUUID() + crypto.randomUUID();
+    const { error } = await sb.from('zendesk_oauth').upsert({
+      id: 1, oauth_state: state, oauth_state_expires: new Date(Date.now() + 10 * 60_000).toISOString(),
+    });
+    if (error) return json({ error: error.message + ' (did you run migration 008_oauth_connect.sql?)' }, 500);
+    const redirect_uri = `${origin}/.netlify/functions/zendesk-oauth-callback`;
+    const q = new URLSearchParams({
+      response_type: 'code', client_id: process.env.ZENDESK_CLIENT_ID, redirect_uri, scope: 'read', state,
+    });
+    return json({ url: `https://${process.env.ZENDESK_SUBDOMAIN}.zendesk.com/oauth/authorizations/new?${q}`, redirect_uri });
+  }
+
   if (body.action === 'clear') {
     const { error } = await sb.from('zendesk_oauth').delete().eq('id', 1);
     if (error) return json({ error: error.message }, 500);

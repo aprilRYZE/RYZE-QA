@@ -302,3 +302,7 @@ grant all on zendesk_oauth to service_role;
 -- ---------- QA groups (see migrations/006_qa_groups.sql) ----------
 alter table teams    add column if not exists qa_group text;
 alter table profiles add column if not exists qa_group text;
+
+-- ---------- "Connect to Zendesk" sign-in state (see migrations/008_oauth_connect.sql) ----------
+alter table zendesk_oauth add column if not exists oauth_state text;
+alter table zendesk_oauth add column if not exists oauth_state_expires timestamptz;
