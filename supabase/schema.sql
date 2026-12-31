@@ -136,6 +136,8 @@ create table if not exists settings (
 );
 insert into settings (key, value) values
   ('sample_rate', '0.10'),            -- share of clean tickets sent to QA for calibration
+  ('ai_audit_enabled', 'true'),       -- false = skip the Claude pre-audit; tickets go straight to QAs
+  ('manual_sample_rate', '1'),        -- share of tickets sent to QAs when AI is off
   ('daily_cap_per_qa', '25'),         -- max open manual reviews per QA
   ('batch_size', '25'),               -- tickets audited per pipeline run
   ('pass_score', '85'),

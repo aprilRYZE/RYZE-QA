@@ -28,7 +28,7 @@ export default function Reports({ onOpen }) {
   useEffect(() => {
     setLoading(true); setDrill(null);
     const since = new Date(Date.now() - days * 864e5).toISOString();
-    let q = supabase.from('audits').select(AUDIT_SELECT).eq('ai_status', 'done').not('ai_results', 'is', null)
+    let q = supabase.from('audits').select(AUDIT_SELECT).eq('ai_status', 'done').or('ai_results.not.is.null,review_results.not.is.null')
       .gte('created_at', since).order('created_at', { ascending: false }).limit(5000);
     if (team !== 'all') q = q.eq('team_id', team);
     q.then(({ data }) => { setRows(data || []); setLoading(false); });

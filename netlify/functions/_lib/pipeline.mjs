@@ -108,6 +108,9 @@ export async function auditPending(sb, { concurrency = 3 } = {}) {
   const batch = Number(settings.batch_size || 25);
   const sampleRate = Number(settings.sample_rate ?? 0.1);
   const passScore = Number(settings.pass_score ?? 85);
+  // Manual mode: no AI. Switched off in Settings, or automatically when there is no ANTHROPIC_API_KEY.
+  const manualMode = settings.ai_audit_enabled === false || settings.ai_audit_enabled === 'false' || !process.env.ANTHROPIC_API_KEY;
+  const manualRate = Number(settings.manual_sample_rate ?? 1);
 
   const { data: pending, error } = await sb
     .from('audits')
@@ -124,7 +127,7 @@ export async function auditPending(sb, { concurrency = 3 } = {}) {
     while (queue.length) {
       const row = queue.shift();
       try {
-        await auditOne(sb, row, { sampleRate, passScore }, stats);
+        await auditOne(sb, row, { sampleRate, passScore, manualMode, manualRate }, stats);
       } catch (e) {
         stats.errors++;
         await sb.from('audits').update({ ai_status: 'error', ai_error: String(e.message || e).slice(0, 500) }).eq('id', row.id);
@@ -135,7 +138,7 @@ export async function auditPending(sb, { concurrency = 3 } = {}) {
   return stats;
 }
 
-async function auditOne(sb, row, { sampleRate, passScore }, stats) {
+async function auditOne(sb, row, { sampleRate, passScore, manualMode, manualRate }, stats) {
   const ticket = row.tickets;
   if (!ticket.comments?.length) {
     ticket.comments = await fetchComments(ticket.id);
@@ -149,6 +152,19 @@ async function auditOne(sb, row, { sampleRate, passScore }, stats) {
       ai_status: 'done', ai_summary: 'No public agent reply to audit.', review_status: 'not_required',
       ai_audited_at: new Date().toISOString(),
     }).eq('id', row.id);
+    return;
+  }
+
+  if (manualMode) {
+    // No AI pre-audit: send a share of solved tickets straight to the team's QAs for a full manual review.
+    const picked = Math.random() < manualRate;
+    const { error: e2 } = await sb.from('audits').update({
+      ai_status: 'done', ai_error: null, ai_model: 'manual', priority: 'low', priority_score: 0,
+      needs_manual: false, sampled: picked, review_status: picked ? 'unassigned' : 'not_required',
+      ai_audited_at: new Date().toISOString(),
+    }).eq('id', row.id);
+    if (e2) throw e2;
+    stats.audited++;
     return;
   }
 

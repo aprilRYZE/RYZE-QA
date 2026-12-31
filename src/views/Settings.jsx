@@ -105,8 +105,12 @@ export default function Settings() {
       {tab === 'rules' && (<>
       <div className="card">
         <h3>Rules</h3>
+        <label className="row gap" style={{ marginBottom: 12 }}>
+          <input type="checkbox" checked={settings.ai_audit_enabled !== false && settings.ai_audit_enabled !== 'false'} onChange={(e) => saveSetting('ai_audit_enabled', e.target.checked)} />
+          <span><b>AI pre-audit with Claude</b> <span className="muted small">turn off to send tickets straight to QAs for manual review (also automatic when no API key is set)</span></span>
+        </label>
         <div className="grid4">
-          {[['sample_rate', 'Random sample of clean tickets (0–1)'], ['daily_cap_per_qa', 'Max open reviews per QA'], ['batch_size', 'Tickets audited per run'], ['pass_score', 'Pass score threshold']].map(([k, label]) => (
+          {[['manual_sample_rate', 'Share of tickets sent to QAs when AI is off (0–1)'], ['sample_rate', 'Random sample of clean tickets (0–1)'], ['daily_cap_per_qa', 'Max open reviews per QA'], ['batch_size', 'Tickets audited per run'], ['pass_score', 'Pass score threshold']].map(([k, label]) => (
             <label key={k}>{label}
               <input defaultValue={settings[k]} key={settings[k]} onBlur={(e) => saveSetting(k, Number(e.target.value))} />
             </label>
